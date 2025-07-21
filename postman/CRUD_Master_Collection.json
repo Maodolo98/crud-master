@@ -1,0 +1,216 @@
+{
+  "info": {
+    "name": "CRUD Master API Collection",
+    "description": "Collection de tests pour l'architecture microservices CRUD Master",
+    "version": "1.0.0"
+  },
+  "item": [
+    {
+      "name": "Health Checks",
+      "item": [
+        {
+          "name": "Gateway Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/health",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Movies API",
+      "item": [
+        {
+          "name": "Get All Movies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/movies",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "movies"]
+            }
+          }
+        },
+        {
+          "name": "Search Movies by Title",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/movies?title=Avengers",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "movies"],
+              "query": [
+                {
+                  "key": "title",
+                  "value": "Avengers"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Movie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"A new movie\",\n  \"description\": \"Very short description\"\n}"
+            },
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/movies",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "movies"]
+            }
+          }
+        },
+        {
+          "name": "Get Movie by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/movies/1",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "movies", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update Movie",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated Movie Title\",\n  \"description\": \"Updated description\"\n}"
+            },
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/movies/1",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "movies", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete Movie by ID",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/movies/1",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "movies", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete All Movies",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/movies",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "movies"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Billing API",
+      "item": [
+        {
+          "name": "Create Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"20\",\n  \"number_of_items\": \"99\",\n  \"total_amount\": \"250\"\n}"
+            },
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/billing",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "billing"]
+            }
+          }
+        },
+        {
+          "name": "Create Order - User 22",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"22\",\n  \"number_of_items\": \"10\",\n  \"total_amount\": \"50\"\n}"
+            },
+            "url": {
+              "raw": "http://{{GATEWAY_IP}}:{{GATEWAY_PORT}}/api/billing",
+              "protocol": "http",
+              "host": ["{{GATEWAY_IP}}"],
+              "port": "{{GATEWAY_PORT}}",
+              "path": ["api", "billing"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "GATEWAY_IP",
+      "value": "192.168.56.10"
+    },
+    {
+      "key": "GATEWAY_PORT",
+      "value": "3000"
+    }
+  ]
+}
