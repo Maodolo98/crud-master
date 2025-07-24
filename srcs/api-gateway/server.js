@@ -38,3 +38,14 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`API Gateway running on port ${PORT}`);
   console.log(`Health check available at http://localhost:${PORT}/health`);
 });
+
+const inventoryProxy = createProxyMiddleware({
+  target: `http://192.168.56.11:8080`,
+  changeOrigin: true,
+  timeout: 5000,  // 5 secondes max
+  proxyTimeout: 5000,
+  onError: (err, req, res) => {
+    console.error('Proxy Error:', err.message);
+    res.status(500).json({ error: 'Inventory service timeout or unavailable' });
+  }
+});
