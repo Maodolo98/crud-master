@@ -1,226 +1,464 @@
-README.md
-markdown# CRUD Master - Architecture Microservices
+# CRUD Master - Architecture Microservices
 
-## 📋 Description
+🎬 **Plateforme de streaming de films avec architecture microservices**
 
-CRUD Master est une plateforme de streaming de films basée sur une architecture microservices. Le projet comprend un API Gateway qui route les requêtes vers deux services distincts :
-- **Inventory API** : Gestion des films (CRUD via HTTP)
-- **Billing API** : Traitement des commandes (via RabbitMQ)
+Une infrastructure complète de microservices avec passerelle API, gestion d'inventaire des films, système de facturation et communication via RabbitMQ.
+
+## 📋 Table des matières
+
+- [Architecture](#architecture)
+- [Prérequis](#prérequis)
+- [Installation rapide](#installation-rapide)
+- [Structure du projet](#structure-du-projet)
+- [APIs disponibles](#apis-disponibles)
+- [Tests avec Postman](#tests-avec-postman)
+- [Gestion des VMs](#gestion-des-vms)
+- [Monitoring et debugging](#monitoring-et-debugging)
+- [Architecture technique](#architecture-technique)
 
 ## 🏗️ Architecture
-Client → API Gateway → {
-HTTP → Inventory API → PostgreSQL (movies)
-RabbitMQ → Billing API → PostgreSQL (orders)
-}
 
-## 🛠️ Stack Technique
+```
+┌─────────────┐    HTTP     ┌──────────────┐    HTTP     ┌─────────────┐
+│             │◄────────────┤              │◄────────────┤             │
+│   Client    │             │ API Gateway  │             │ Inventory   │
+│             │────────────►│              │────────────►│     API     │
+└─────────────┘             └──────┬───────┘             └─────────────┘
+                                   │                            │
+                              RabbitMQ                   ┌─────────────┐
+                                   │                     │ PostgreSQL  │
+                                   ▼                     │  (movies)   │
+                            ┌─────────────┐              └─────────────┘
+                            │   Billing   │
+                            │     API     │              ┌─────────────┐
+                            └─────────────┘              │ PostgreSQL  │
+                                                         │  (orders)   │
+                                                         └─────────────┘
+```
 
-- **Backend** : Node.js, Express.js
-- **Base de données** : PostgreSQL
-- **ORM** : Sequelize
-- **Message Broker** : RabbitMQ
-- **Virtualisation** : Vagrant + VirtualBox
-- **Process Manager** : PM2
-- **Tests** : Postman
+### Services déployés
 
-## 📦 Prérequis
+- **Gateway-VM** (`192.168.56.10:3000`) - Passerelle API avec routage HTTP et RabbitMQ
+- **Inventory-VM** (`192.168.56.11:8080`) - API CRUD pour les films + Base PostgreSQL
+- **Billing-VM** (`192.168.56.12:8081`) - API de facturation + Base PostgreSQL + RabbitMQ
 
-Avant de commencer, assurez-vous d'avoir installé :
+## 🛠️ Prérequis
 
-- [VirtualBox](https://www.virtualbox.org/) (6.1+)
-- [Vagrant](https://www.vagrantup.com/) (2.2+)
-- [Postman](https://www.postman.com/) pour les tests
-- Git pour cloner le projet
+### Logiciels requis
+- **VirtualBox** >= 6.1 (ou VMWare)
+- **Vagrant** >= 2.2
+- **Node.js** >= 18.x (pour développement local)
+- **Postman** (pour les tests)
 
-## 🚀 Installation et Démarrage
+### Installation des prérequis
+
+**macOS:**
+```bash
+brew install virtualbox vagrant
+```
+
+**Ubuntu/Debian:**
+```bash
+sudo apt update
+sudo apt install virtualbox vagrant
+```
+
+**Windows:**
+- Télécharger VirtualBox: https://www.virtualbox.org/
+- Télécharger Vagrant: https://www.vagrantup.com/
+
+## 🚀 Installation rapide
 
 ### 1. Cloner le projet
 ```bash
 git clone <repository-url>
 cd crud-master
-2. Configuration
-Le fichier .env contient toutes les variables d'environnement nécessaires. Vérifiez les valeurs par défaut ou modifiez-les selon vos besoins.
-3. Démarrage des VMs
-bash# Démarrer toutes les VMs
+```
+
+### 2. Installer les gems Ruby nécessaires (pour Vagrant)
+```bash
+gem install dotenv
+```
+
+### 3. Démarrer l'infrastructure complète
+```bash
+# Démarrer toutes les VMs (peut prendre 10-15 minutes)
 vagrant up
 
 # Vérifier le statut
 vagrant status
+```
 
-# Les VMs seront disponibles sur :
-# - Gateway: http://192.168.56.10:3000
-# - Inventory: http://192.168.56.11:8080
-# - Billing: http://192.168.56.12:8081
-4. Accès aux VMs
-bash# Accéder à une VM spécifique
-vagrant ssh gateway-vm
-vagrant ssh inventory-vm
-vagrant ssh billing-vm
-🧪 Tests
-Utiliser Postman
+### 4. Vérification rapide
+```bash
+# Tester la passerelle API
+curl http://192.168.56.10:3000/health
 
-Importer la collection : postman/CRUD_Master_Collection.json
-Les variables d'environnement sont préconfigurées
-Exécuter les tests dans l'ordre :
+# Tester l'API d'inventaire
+curl http://192.168.56.11:8080/health
 
-Health Checks
-Movies API
-Billing API
+# Tester l'API de facturation
+curl http://192.168.56.12:8081/health
+```
 
+## 📁 Structure du projet
 
+```
+crud-master/
+├── README.md                    # Cette documentation
+├── .env                         # Variables d'environnement
+├── .gitignore                   # Fichiers ignorés par Git
+├── Vagrantfile                  # Configuration des VMs
+├── scripts/                     # Scripts d'installation
+│   ├── setup_gateway.sh         # Configuration Gateway VM
+│   ├── setup_inventory.sh       # Configuration Inventory VM
+│   └── setup_billing.sh         # Configuration Billing VM
+├── srcs/                        # Code source des applications
+│   ├── api-gateway/             # Passerelle API
+│   │   ├── package.json
+│   │   ├── server.js
+│   │   └── routes.js
+│   ├── inventory-app/           # API d'inventaire
+│   │   ├── package.json
+│   │   ├── server.js
+│   │   └── app/
+│   │       ├── config/database.js
+│   │       ├── models/movie.js
+│   │       ├── controllers/movieController.js
+│   │       └── routes/movieRoutes.js
+│   └── billing-app/             # API de facturation
+│       ├── package.json
+│       ├── server.js
+│       └── app/
+│           ├── config/database.js
+│           ├── models/order.js
+│           └── controllers/orderController.js
+└── docs/                        # Documentation API
+    └── postman-collection.json  # Collection Postman
+```
 
-Tests manuels avec cURL
-API Movies
-bash# Créer un film
+## 🌐 APIs disponibles
+
+### API Gateway (Port 3000)
+
+**Endpoints principaux:**
+- `GET /health` - Health check de la gateway
+- `GET /api/info` - Informations sur la gateway
+- `ALL /api/movies/*` - Proxy vers l'API Inventory
+- `POST /api/billing` - Envoi vers RabbitMQ pour facturation
+
+### API Inventory (Port 8080)
+
+**CRUD complet pour les films:**
+
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| `GET` | `/api/movies` | Récupérer tous les films |
+| `GET` | `/api/movies?title=keyword` | Rechercher par titre |
+| `GET` | `/api/movies/:id` | Récupérer un film par ID |
+| `POST` | `/api/movies` | Créer un nouveau film |
+| `PUT` | `/api/movies/:id` | Mettre à jour un film |
+| `DELETE` | `/api/movies/:id` | Supprimer un film |
+| `DELETE` | `/api/movies` | Supprimer tous les films |
+
+**Exemple de création de film:**
+```json
+POST /api/movies
+Content-Type: application/json
+
+{
+  "title": "A new movie",
+  "description": "Very short description"
+}
+```
+
+### API Billing (Port 8081)
+
+**Communication via RabbitMQ uniquement:**
+- Reçoit les messages de la queue `billing_queue`
+- Traite les commandes automatiquement
+- `GET /api/orders` - Endpoint de debug pour voir les commandes
+
+**Format des messages:**
+```json
+{
+  "user_id": "3",
+  "number_of_items": "5", 
+  "total_amount": "180"
+}
+```
+
+## 🧪 Tests avec Postman
+
+### Collection Postman incluse
+Une collection complète est disponible dans `docs/postman-collection.json`
+
+### Tests manuels essentiels
+
+**1. Test création de film:**
+```bash
 curl -X POST http://192.168.56.10:3000/api/movies \
   -H "Content-Type: application/json" \
-  -d '{"title": "Test Movie", "description": "Test Description"}'
+  -d '{"title": "Inception", "description": "A mind-bending thriller"}'
+```
 
-# Récupérer tous les films
+**2. Test récupération des films:**
+```bash
 curl http://192.168.56.10:3000/api/movies
+```
 
-# Rechercher par titre
-curl http://192.168.56.10:3000/api/movies?title=Test
-API Billing
-bash# Créer une commande
+**3. Test facturation:**
+```bash
 curl -X POST http://192.168.56.10:3000/api/billing \
   -H "Content-Type: application/json" \
-  -d '{"user_id": "123", "number_of_items": "5", "total_amount": "100"}'
-🔧 Gestion des Services
-PM2 (Process Manager)
-bash# Dans chaque VM, gérer les applications avec PM2
-sudo pm2 list                    # Lister les apps
-sudo pm2 stop inventory_app      # Arrêter une app
-sudo pm2 start inventory_app     # Démarrer une app
-sudo pm2 restart inventory_app   # Redémarrer une app
-sudo pm2 logs inventory_app      # Voir les logs
-PostgreSQL
-bash# Accéder aux bases de données
+  -d '{"user_id": "42", "number_of_items": "3", "total_amount": "99.99"}'
+```
+
+**4. Vérification de la commande:**
+```bash
+# Se connecter à la VM billing
+vagrant ssh billing-vm
+
+# Vérifier en base de données
+sudo -i -u postgres
+psql
+\c orders
+TABLE orders;
+```
+
+## 🖥️ Gestion des VMs
+
+### Commandes Vagrant essentielles
+
+```bash
+# Démarrer toutes les VMs
+vagrant up
+
+# Démarrer une VM spécifique
+vagrant up gateway-vm
+
+# Voir le statut
+vagrant status
+
+# Se connecter en SSH
+vagrant ssh gateway-vm
+vagrant ssh inventory-vm  
+vagrant ssh billing-vm
+
+# Arrêter les VMs
+vagrant halt
+
+# Redémarrer une VM
+vagrant reload gateway-vm
+
+# Supprimer les VMs
+vagrant destroy
+```
+
+### Accès aux VMs
+
+**SSH dans les VMs:**
+```bash
+# Gateway VM
+vagrant ssh gateway-vm
+
+# Inventory VM  
+vagrant ssh inventory-vm
+
+# Billing VM
+vagrant ssh billing-vm
+```
+
+**IPs des VMs:**
+- Gateway: `192.168.56.10`
+- Inventory: `192.168.56.11`  
+- Billing: `192.168.56.12`
+
+## 📊 Monitoring et debugging
+
+### Gestion des processus avec PM2
+
+Dans chaque VM, les applications sont gérées par PM2:
+
+```bash
+# Voir les processus
+sudo pm2 list
+
+# Voir les logs
+sudo pm2 logs
+
+# Redémarrer une application
+sudo pm2 restart api_gateway    # Gateway VM
+sudo pm2 restart inventory_app  # Inventory VM
+sudo pm2 restart billing_app    # Billing VM
+
+# Arrêter/démarrer
+sudo pm2 stop billing_app
+sudo pm2 start billing_app
+```
+
+### Tests de résilience
+
+**Test de résilience RabbitMQ:**
+```bash
+# 1. Arrêter l'API billing
+vagrant ssh billing-vm
+sudo pm2 stop billing_app
+
+# 2. Envoyer des commandes (doivent réussir)
+curl -X POST http://192.168.56.10:3000/api/billing \
+  -H "Content-Type: application/json" \
+  -d '{"user_id": "999", "number_of_items": "1", "total_amount": "50"}'
+
+# 3. Redémarrer l'API billing
+sudo pm2 start billing_app
+
+# 4. Vérifier que la commande a été traitée
+sudo -i -u postgres
+psql -c "\c orders" -c "SELECT * FROM orders WHERE user_id = '999';"
+```
+
+### Accès aux bases de données
+
+**Base Inventory (movies):**
+```bash
 vagrant ssh inventory-vm
 sudo -i -u postgres
 psql
+\c movies
+\dt  # Lister les tables
+TABLE movies;  # Voir tous les films
+```
 
-# Commands utiles
-\l                    # Lister les bases
-\c movies             # Se connecter à movies
-\dt                   # Lister les tables
-TABLE movies;         # Voir le contenu
-SELECT * FROM movies; # Requête SQL
-RabbitMQ
-bash# Interface web management
-http://192.168.56.12:15672
-# Utilisateur : admin
-# Mot de passe : admin123
-
-# Commandes CLI
+**Base Billing (orders):**
+```bash
 vagrant ssh billing-vm
-sudo rabbitmqctl list_queues
-sudo rabbitmqctl list_connections
-🧪 Test de Résilience
-Pour tester la résilience du système de messaging :
+sudo -i -u postgres  
+psql
+\c orders
+TABLE orders;  # Voir toutes les commandes
+```
 
-Arrêter l'API Billing :
-bashvagrant ssh billing-vm
-sudo pm2 stop billing_app
+### RabbitMQ Management
 
-Envoyer des commandes via l'API Gateway (elles seront mises en queue)
-Redémarrer l'API Billing :
-bashsudo pm2 start billing_app
+Interface web disponible sur: `http://192.168.56.12:15672`
+- Utilisateur: `rabbitmq_user`
+- Mot de passe: `rabbitmq_pass`
 
-Vérifier que les commandes en attente ont été traitées
+## ⚙️ Architecture technique
 
-📊 Endpoints API
-Inventory API (via Gateway)
+### Choix technologiques
 
-GET /api/movies - Lister tous les films
-GET /api/movies?title=<search> - Rechercher par titre
-POST /api/movies - Créer un film
-GET /api/movies/:id - Récupérer un film
-PUT /api/movies/:id - Modifier un film
-DELETE /api/movies/:id - Supprimer un film
-DELETE /api/movies - Supprimer tous les films
+**Backend:**
+- **Node.js + Express** - Framework web performant et léger
+- **Sequelize** - ORM pour PostgreSQL avec migrations automatiques
+- **PostgreSQL** - Base de données relationnelle robuste
+- **RabbitMQ** - Message broker pour la communication asynchrone
+- **PM2** - Gestionnaire de processus avec auto-restart
 
-Billing API (via Gateway)
+**Infrastructure:**
+- **Vagrant + VirtualBox** - Virtualisation pour l'isolation des services
+- **Ubuntu 20.04** - Distribution Linux stable et bien supportée
 
-POST /api/billing - Créer une commande (envoyée via RabbitMQ)
+### Patterns implémentés
 
-Health Checks
+1. **API Gateway Pattern** - Point d'entrée unique avec routage
+2. **Microservices Architecture** - Services découplés et indépendants  
+3. **Database per Service** - Chaque service a sa propre base
+4. **Asynchronous Messaging** - Communication via RabbitMQ
+5. **Health Check Pattern** - Monitoring de l'état des services
 
-GET /health - Status du Gateway
+### Sécurité
 
-🗂️ Structure du Projet
-crud-master/
-├── README.md                    # Ce fichier
-├── .env                         # Variables d'environnement
-├── Vagrantfile                  # Configuration Vagrant
-├── scripts/                     # Scripts d'installation
-├── srcs/                        # Code source
-│   ├── api-gateway/            # API Gateway
-│   ├── inventory-app/          # API Inventory
-│   └── billing-app/            # API Billing
-├── postman/                     # Collection Postman
-└── docs/                        # Documentation OpenAPI
-🔍 Dépannage
-Problèmes courants
-VMs ne démarrent pas :
+- Variables d'environnement pour les credentials
+- Firewall UFW configuré sur chaque VM
+- Isolation réseau via VirtualBox
+- Validation des données d'entrée
+- Gestion d'erreurs robuste
 
-Vérifier que VirtualBox est installé et fonctionnel
-Vérifier que la virtualisation est activée dans le BIOS
-Essayer vagrant reload
+## 🔧 Dépannage
 
-Ports occupés :
+### Problèmes courants
 
-Modifier les ports dans .env
-Redémarrer avec vagrant reload
+**Les VMs ne démarrent pas:**
+```bash
+# Vérifier VirtualBox
+VBoxManage --version
 
-Base de données inaccessible :
+# Nettoyer et relancer
+vagrant destroy -f
+vagrant up
+```
 
-Vérifier les logs : vagrant ssh <vm> && sudo pm2 logs
-Redémarrer PostgreSQL : sudo systemctl restart postgresql
+**Erreur de connexion base de données:**
+```bash
+# Dans la VM concernée
+sudo systemctl status postgresql
+sudo systemctl restart postgresql
+```
 
-RabbitMQ ne fonctionne pas :
+**Problème RabbitMQ:**
+```bash
+# Dans billing-vm
+sudo systemctl status rabbitmq-server
+sudo rabbitmqctl status
+```
 
-Vérifier le service : sudo systemctl status rabbitmq-server
-Redémarrer : sudo systemctl restart rabbitmq-server
-
-Logs utiles
-bash# Logs des applications
+**Application ne répond pas:**
+```bash
+# Vérifier PM2
+sudo pm2 list
 sudo pm2 logs
 
-# Logs système
-sudo journalctl -u postgresql
-sudo journalctl -u rabbitmq-server
+# Redémarrer
+sudo pm2 restart all
+```
 
-# Logs Vagrant
-vagrant global-status
-📖 Documentation
+## 📝 Variables d'environnement
 
-Documentation OpenAPI
-Collection Postman
+Toutes les configurations sont centralisées dans le fichier `.env`:
 
-🏁 Nettoyage
-Pour arrêter et supprimer toutes les VMs :
-bashvagrant halt      # Arrêter les VMs
-vagrant destroy   # Supprimer les VMs
-👥 Choix de Design
-Architecture
+```bash
+# IPs des VMs
+GATEWAY_IP=192.168.56.10
+INVENTORY_IP=192.168.56.11  
+BILLING_IP=192.168.56.12
 
-Microservices : Séparation des responsabilités (inventory vs billing)
-API Gateway : Point d'entrée unique pour le client
-Message Queuing : Résilience et découplage pour la facturation
-VMs séparées : Isolation complète des services
+# Ports des applications
+GATEWAY_PORT=3000
+INVENTORY_PORT=8080
+BILLING_PORT=8081
 
-Technologies
+# Bases de données PostgreSQL
+INVENTORY_DB_NAME=movies
+INVENTORY_DB_USER=inventory_user
+INVENTORY_DB_PASSWORD=inventory_pass
 
-Express.js : Framework web léger et performant
-Sequelize : ORM mature avec support PostgreSQL
-RabbitMQ : Message broker fiable avec persistance
-PM2 : Gestion des processus et monitoring
+BILLING_DB_NAME=orders
+BILLING_DB_USER=billing_user
+BILLING_DB_PASSWORD=billing_pass
 
-Sécurité
+# RabbitMQ
+RABBITMQ_USER=rabbitmq_user
+RABBITMQ_PASSWORD=rabbitmq_pass
+RABBITMQ_QUEUE=billing_queue
+```
 
-Credentials centralisés dans .env
-Isolation réseau via IPs privées
-Validation des données d'entrée
+---
 
-Cette architecture permet une scalabilité horizontale et une maintenance facilitée de chaque service indépendamment.
+## 🎯 Prochaines étapes
+
+Ce projet peut être étendu avec:
+- **Authentication/Authorization** (JWT tokens)
+- **API Rate Limiting** 
+- **Caching avec Redis**
+- **Monitoring avec Prometheus/Grafana**
+- **CI/CD avec GitHub Actions**
+- **Containerisation avec Docker**
+- **Orchestration avec Kubernetes**
+
+---
+
+**Auteur:** Student  
+**Version:** 1.0.0  
+**Licence:** MIT

@@ -1,55 +1,113 @@
 const express = require('express');
+const { createProxyMiddleware } = require('http-proxy-middleware');
 const amqp = require('amqplib');
-const { createInventoryProxy } = require('./proxy');
 
 const router = express.Router();
 
-// Proxy pour l'API Inventory
-router.use('/movies', createInventoryProxy());
+// Configuration pour le proxy vers l'API Inventory
+const inventoryProxy = createProxyMiddleware({
+  target: `http://${process.env.INVENTORY_IP || 'localhost'}:${process.env.INVENTORY_PORT || 8080}`,
+  changeOrigin: true,
+  timeout: 10000,
+  onError: (err, req, res) => {
+    console.error('Erreur proxy inventory:', err.message);
+    res.status(503).json({
+      error: 'Service Unavailable',
+      message: 'Le service d\'inventaire n\'est pas disponible'
+    });
+  }
+});
 
-// Route pour l'API Billing (RabbitMQ)
-router.post('/billing', async (req, res) => {
+// Proxy toutes les requêtes /api/movies vers l'API Inventory
+router.use('/api/movies', inventoryProxy);
+
+// Connection RabbitMQ (réutilisable)
+let connection = null;
+let channel = null;
+
+async function getRabbitMQChannel() {
   try {
+    if (!connection) {
+      const rabbitmqUrl = `amqp://${process.env.RABBITMQ_USER}:${process.env.RABBITMQ_PASSWORD}@${process.env.RABBITMQ_HOST}:${process.env.RABBITMQ_PORT}`;
+      connection = await amqp.connect(rabbitmqUrl);
+      
+      connection.on('error', (err) => {
+        console.error('Erreur connexion RabbitMQ:', err);
+        connection = null;
+        channel = null;
+      });
+      
+      connection.on('close', () => {
+        console.log('Connexion RabbitMQ fermée');
+        connection = null;
+        channel = null;
+      });
+    }
+    
+    if (!channel) {
+      channel = await connection.createChannel();
+      await channel.assertQueue(process.env.RABBITMQ_QUEUE, { durable: true });
+    }
+    
+    return channel;
+  } catch (error) {
+    console.error('Erreur lors de la connexion à RabbitMQ:', error);
+    throw error;
+  }
+}
+
+// Endpoint pour l'API Billing via RabbitMQ
+router.post('/api/billing', async (req, res) => {
+  try {
+    // Validation des données
     const { user_id, number_of_items, total_amount } = req.body;
     
-    // Validation des données
     if (!user_id || !number_of_items || !total_amount) {
-      return res.status(400).json({ 
-        error: 'Missing required fields: user_id, number_of_items, total_amount' 
+      return res.status(400).json({
+        error: 'Bad Request',
+        message: 'Les champs user_id, number_of_items et total_amount sont requis'
       });
     }
 
-    // Connexion à RabbitMQ
-    const connection = await amqp.connect(`amqp://${process.env.RABBITMQ_USER}:${process.env.RABBITMQ_PASSWORD}@${process.env.RABBITMQ_HOST}:${process.env.RABBITMQ_PORT}`);
-    const channel = await connection.createChannel();
+    // Envoi du message à RabbitMQ
+    const channel = await getRabbitMQChannel();
+    const message = JSON.stringify(req.body);
     
-    const queue = process.env.RABBITMQ_QUEUE;
-    await channel.assertQueue(queue, { durable: true });
+    await channel.sendToQueue(
+      process.env.RABBITMQ_QUEUE,
+      Buffer.from(message),
+      { persistent: true }
+    );
     
-    // Envoi du message
-    const message = JSON.stringify({
-      user_id: user_id.toString(),
-      number_of_items: number_of_items.toString(),
-      total_amount: total_amount.toString()
-    });
+    console.log('Message envoyé à RabbitMQ:', message);
     
-    channel.sendToQueue(queue, Buffer.from(message), { persistent: true });
-    
-    console.log(`Message sent to billing queue: ${message}`);
-    
-    await channel.close();
-    await connection.close();
-    
-    res.json({ 
-      success: true, 
-      message: 'Order sent to billing service',
-      data: { user_id, number_of_items, total_amount }
+    res.status(200).json({
+      success: true,
+      message: 'Commande reçue et envoyée pour traitement',
+      data: req.body
     });
     
   } catch (error) {
-    console.error('Billing Error:', error);
-    res.status(500).json({ error: 'Failed to process billing request' });
+    console.error('Erreur lors de l\'envoi à RabbitMQ:', error);
+    res.status(503).json({
+      error: 'Service Unavailable',
+      message: 'Impossible de traiter la commande pour le moment'
+    });
   }
+});
+
+// Endpoint d'information sur la gateway
+router.get('/api/info', (req, res) => {
+  res.json({
+    service: 'API Gateway',
+    version: '1.0.0',
+    endpoints: {
+      inventory: '/api/movies',
+      billing: '/api/billing',
+      health: '/health'
+    },
+    timestamp: new Date().toISOString()
+  });
 });
 
 module.exports = router;
