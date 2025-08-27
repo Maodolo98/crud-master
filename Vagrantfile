@@ -20,7 +20,7 @@ env_vars = load_env_vars
 
 Vagrant.configure("2") do |config|
   # Configuration de base pour toutes les VMs
-  config.vm.box = "ubuntu/focal64"
+  config.vm.box = "ubuntu/jammy64"  # Ubuntu 22.04 LTS
   config.vm.box_check_update = false
   config.vm.boot_timeout = 600  # Augmenter le timeout à 10 minutes
   

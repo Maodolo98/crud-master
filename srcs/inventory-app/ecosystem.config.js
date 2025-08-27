@@ -9,6 +9,9 @@ module.exports = {
     env: {
       NODE_ENV: 'production',
       PORT: 8080
-    }
+    },
+    error_file: '/home/vagrant/.pm2/logs/inventory_app-error.log',
+    out_file: '/home/vagrant/.pm2/logs/inventory_app-out.log',
+    log_file: '/home/vagrant/.pm2/logs/inventory_app.log'
   }]
 }

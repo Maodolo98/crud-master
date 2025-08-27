@@ -5,10 +5,24 @@ const amqp = require('amqplib');
 const router = express.Router();
 
 // Configuration pour le proxy vers l'API Inventory
-const inventoryProxy = createProxyMiddleware({
+// Configuration pour le proxy vers l'API Inventory - VERSION CORRIGÉE
+const inventoryProxy = createProxyMiddleware('/api/movies', {
   target: `http://${process.env.INVENTORY_IP || 'localhost'}:${process.env.INVENTORY_PORT || 8080}`,
   changeOrigin: true,
-  timeout: 10000,
+  timeout: 30000,
+  logLevel: 'debug',
+  pathRewrite: {
+    '^/api/movies': '/api/movies'
+  },
+  onProxyReq: (proxyReq, req, res) => {
+    // S'assurer que le body est transmis pour les requêtes POST/PUT
+    if (req.body && (req.method === 'POST' || req.method === 'PUT')) {
+      const bodyData = JSON.stringify(req.body);
+      proxyReq.setHeader('Content-Type', 'application/json');
+      proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
+      proxyReq.write(bodyData);
+    }
+  },
   onError: (err, req, res) => {
     console.error('Erreur proxy inventory:', err.message);
     res.status(503).json({
