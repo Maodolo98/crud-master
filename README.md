@@ -6,7 +6,7 @@ Une infrastructure complète de microservices avec passerelle API, gestion d'inv
 
 ## 📋 Table des matières
 
-- [Architecture](#architecture)
+- [Architecture] (#architecture)
 - [Prérequis](#prérequis)
 - [Installation rapide](#installation-rapide)
 - [Structure du projet](#structure-du-projet)
